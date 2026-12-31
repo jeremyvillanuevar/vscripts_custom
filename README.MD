@@ -101,12 +101,6 @@ Uso de este framework:
 3. Copia todos los archivos del GitHub a `left4dead2\scripts\vscripts\vscripts_custom`.
 4. Revisa el [DISCLAIMER](#disclaimer) y personaliza las opciones de abajo antes de abrir el servidor.
 
-## Actualización desde versiones anteriores
-
-Si usaste una versión anterior de este repositorio, puedes borrar el archivo `_vslib_global_cache.tbl` con el servidor detenido, para que no queden datos de jugadores almacenados. Esta versión ya no crea ni lee ese archivo y ya no guarda direcciones IP.
-
-English: If you used a previous version, you can delete `_vslib_global_cache.tbl` with the server stopped; this version no longer creates or reads that file and no longer stores IP addresses.
-
 ### Archivos principales
 
 | Archivo | Descripción |
@@ -123,6 +117,12 @@ English: If you used a previous version, you can delete `_vslib_global_cache.tbl
 | `announcedirector.nut` | Métodos de apoyo para anuncios. |
 | `debug_directoroptions.nut` | Muestra las opciones de `DirectorOptions` de todos los scopes. |
 | `VSLib.nut`, `vslib/` | La librería VSLib (ver [Créditos](#créditos)). |
+
+## Actualización desde versiones anteriores
+
+Si usaste una versión anterior de este repositorio, puedes borrar el archivo `_vslib_global_cache.tbl` con el servidor detenido, para que no queden datos de jugadores almacenados. Esta versión ya no crea ni lee ese archivo y ya no guarda direcciones IP.
+
+English: If you used a previous version, you can delete `_vslib_global_cache.tbl` with the server stopped; this version no longer creates or reads that file and no longer stores IP addresses.
 
 ## Funciones del servidor
 
