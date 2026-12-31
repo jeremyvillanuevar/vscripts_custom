@@ -6,7 +6,7 @@ Este repositorio es un ejemplo de cómo modificar Left 4 Dead 2 usando únicamen
 
 - Ajustar el Director y la dificultad según la cantidad de jugadores.
 - Cambiar eventos y finales de mapas específicos y crear entidades mediante scripts.
-- Evitar, con avisos y cambios de velocidad, que los supervivientes se separen (anti-rush), con teletransportes opcionales.
+- Evitar, con avisos y cambios de velocidad, que los supervivientes se separen (anti-rush, port de Anti-Rush 1.26 de SilverShot), con teletransportes opcionales apagados por defecto.
 - Mostrar información de la partida y anuncios en un HUD.
 - Agregar armas personalizadas.
 - Cargar scripts y responder a eventos del juego mediante hooks.
@@ -58,7 +58,7 @@ El bloque comentado **`helms_deep`**, que provenía de la configuración de ejem
 
 ### 4. Teletransporte anti-rush y armas personalizadas
 
-- **Anti-rush:** antes del final, cuando hay más de 2 jugadores, el script ayuda a mantener unido al equipo y cambia la velocidad de los supervivientes que se separan. **Los teletransportes de jugadores adelantados o atrasados vienen desactivados** y deben activarse explícitamente con `nowflTeleportRusher` y `nowflTeleportSlacker`. Ver [Anti-rush](#anti-rush).
+- **Anti-rush:** port de Anti-Rush 1.26 de SilverShot (Silvers). Antes del final, cuando hay más de 2 jugadores, ayuda a mantener unido al equipo y cambia la velocidad de quien se separa. **Los teletransportes de jugadores adelantados o atrasados vienen desactivados** y deben activarse con `nowflTeleportRusher` y `nowflTeleportSlacker`. El teletransporte del atrasado solo ocurre si `nowflTeleportSlacker` es `true`. Las distancias son 1810 adelante y 990 atrás. `nowAntiRushStateMode` vale `1` por defecto y `nowAntiRushDisableWithTank` vale `false`. Esta actualización **aún no se ha probado en un servidor de juego**. Ver [Anti-rush](#anti-rush).
 - **Armas personalizadas:** por defecto se carga el controlador de armas personalizadas y se reemplaza aproximadamente el 10 % de los puntos de aparición de armas cuerpo a cuerpo por un arma personalizada que dispara bolas de fuego. Ver [Armas personalizadas](#armas-personalizadas) para desactivarlo.
 
 ### 5. Grupos de Steam (`sv_steamgroup`)
@@ -192,12 +192,17 @@ Para ocultar este HUD, cambia `::Show_Player_Hud<-true;` a `::Show_Player_Hud<-f
 
 ### Anti-rush
 
-`portedAntiRushPlugin()` (`atfunc.nut:683`) se ejecuta cada segundo. Funciona antes del final si hay más de 2 jugadores, o siempre que esté activo el modo de depuración.
+`portedAntiRushPlugin()` (`atfunc.nut:683`) es un port a VScript de **Anti-Rush 1.26** de SilverShot (Silvers). Se ejecuta cada segundo. Con `nowAntiRushFinale` en `0`, funciona antes del final si hay más de 2 jugadores, o siempre que esté activo el modo de depuración. Esta actualización **aún no se ha probado en un servidor de juego**.
 
+- Ordena a los supervivientes por distancia de flujo, de mayor a menor.
+- Las distancias de este mod son **1810** adelante y **990** atrás (`nowAntiRushRangeLead` y `nowAntiRushRangeLast`). Anti-Rush 1.26 usa 3000.
 - Si se activa el teletransporte de jugadores adelantados, advierte a quien se adelanta demasiado y lo teletransporta junto a otro superviviente; ese teletransporte también provoca un evento de pánico.
-- Si se activa el teletransporte de jugadores atrasados, teletransporta hacia adelante a quien se queda demasiado atrás.
+- El teletransporte de quien se queda atrás solo ocurre si `nowflTeleportSlacker` es `true`, y lo coloca junto al superviviente con el que se comparó.
+- Los avisos previos se repiten como mucho cada **15** segundos (`nowAntiRushWarnTime`) y los avisos de acción cada **10** segundos (`nowAntiRushTime`).
 - Reduce la velocidad de quien va adelante y aumenta la de quien va atrás.
-- Puede teletransportar Tanks hacia el jugador que va adelante.
+- Puede mover Tanks hacia el jugador que va adelante (`nowflTankAhead`). Eso es independiente de `nowAntiRushDisableWithTank`.
+- En los modos 1 y 2 se excluyen del cálculo quienes están incapacitados (si `nowAntiRushIncapped` lo pide), curando, reanimando, cargados o golpeados por un Charger, o en un ascensor. No se teletransporta a quien está inmovilizado.
+- El drenaje de vida, el flash y el sonido vienen **apagados** (`nowAntiRushHealth`, `nowAntiRushHealth2`, `nowAntiRushFlash` y `nowAntiRushSound`).
 
 Controles en `coop.nut` (el autor del plugin original está en [Créditos](#créditos)):
 
@@ -210,10 +215,21 @@ Los dos teletransportes de supervivientes vienen **desactivados por defecto (`fa
 | `nowflSpeedAhead` | 25 | Reduce la velocidad de los jugadores adelantados. |
 | `nowflSpeedBehind` | 27 | Aumenta la velocidad de los jugadores atrasados. |
 | `nowflTankAhead` | 29 | Mueve los Tanks hacia el jugador adelantado. |
+| `nowAntiRushPlayers` | 31 | Mínimo de supervivientes con flujo válido. **`3` por defecto.** |
+| `nowAntiRushFinale` | 32 | **`0` por defecto:** el anti-rush se apaga al empezar el final. `1` lo deja activo en finales. `2` solo en finales de tipo gauntlet. |
+| `nowAntiRushIncapped` | 33 | **`0` por defecto.** Cuántos incapacitados hacen falta para excluirlos del cálculo de flujo. |
+| `nowAntiRushHealth` | 34 | Vida quitada por segundo a quien se adelanta. **`0` por defecto.** |
+| `nowAntiRushHealth2` | 35 | Vida quitada por segundo a quien se queda atrás. **`0` por defecto.** |
+| `nowAntiRushFlash` | 36 | Flash al drenar vida. **`0` por defecto** (apagado). |
+| `nowAntiRushSound` | 37 | Sonido al drenar vida. **Cadena vacía por defecto** (apagado). |
+| `nowAntiRushWarnTime` | 38 | Intervalo del aviso previo. **`15.0` por defecto.** `0` lo apaga. |
+| `nowAntiRushTime` | 39 | Intervalo del aviso de acción y de los teletransportes. **`10` por defecto.** |
 | `nowAntiRushDisableWithTank` | 43 | **`false` por defecto**, igual que Anti-Rush 1.26: el anti-rush sigue activo aunque haya Tanks vivos. Cámbiala a `true` para desactivar el anti-rush mientras haya cualquier Tank vivo. |
 | `nowAntiRushStateMode` | 48 | Estados especiales: incapacitado, curando, reanimando, cargado o golpeado por un Charger, o en un ascensor. **`1` por defecto.** `0` ignora esos estados y teletransporta como siempre. `1` bloquea los teletransportes mientras cualquier superviviente esté en uno de esos estados. `2` teletransporta a todos junto a ese superviviente, solo si `nowflTeleportRusher` o `nowflTeleportSlacker` está activo; si ambos están apagados, el modo 2 no hace nada. No teletransporta a quien está inmovilizado y reutiliza el intervalo de `nowAntiRushTime`. |
+| `nowAntiRushRangeLead` | 49 | Distancia para considerar adelantado. **`1810` por defecto.** |
+| `nowAntiRushRangeLast` | 50 | Distancia para considerar atrasado. **`990` por defecto.** |
 
-Se corrigió el error por el que el teletransporte de los jugadores atrasados no comprobaba `nowflTeleportSlacker`: ahora ese teletransporte solo ocurre cuando `nowflTeleportSlacker` es `true`. Para desactivar todo el anti-rush, comenta la llamada `portedAntiRushPlugin(arg);` de `atfunc.nut:180`.
+El teletransporte de los jugadores atrasados solo ocurre cuando `nowflTeleportSlacker` es `true`. Para desactivar todo el anti-rush, comenta la llamada `portedAntiRushPlugin(arg);` de `atfunc.nut:180`.
 
 ### Armas personalizadas
 
@@ -246,7 +262,7 @@ Estas notas provienen de la configuración **Sky**, al igual que los scripts de 
 #### Map 2: Streets
 
 > Fuente de estas notas: README de la configuración Sky, [Attano/Sky](https://github.com/Attano/Sky) (JaneDoe, Electrik y Visor).
-> Código: `amap.nut:241-382` modifica scripts de evento de Valve. El autor de esas modificaciones concretas queda sin confirmar.
+> Código: `amap.nut:241-382` adapta scripts de evento de Valve. Autor de los scripts originales: Valve; adaptados en este repositorio.
 
 - A few minor "LoS-Blockers" added to the blocked Bridge fences.??????
 - The bushes and trees below the bridge have grown closer, forcing Survivors to walk around.
@@ -795,7 +811,7 @@ mapspawn //anniversary
 | `amap.nut` y archivos `a*.nut` (The Alternate Difficulties Mod, TADM, versión 2.5) | jetSetWilly II (cabecera de los archivos); un mod de China | [Steam de jetSetWilly II](https://steamcommunity.com/id/jetsetwillyuncensored/); XYGamers (no disponible) | Lógica por mapa de `amap.nut` y datos y funciones de los archivos `a*.nut`. `amap.nut` también incluye eventos de Sky adaptados (ver la fila de Sky) |
 | Notas y eventos por mapa de Sky | JaneDoe, Electrik y Visor; Stripper: JaneDoe y Electrik | [Attano/Sky](https://github.com/Attano/Sky) | Notas de [Cambios por campaña y mapa](#cambios-por-campaña-y-mapa); scripts `sky_event_c1m1_hotel.nut`, `sky_events_in_front.nut`, `sky_events_in_any_where.nut`, `sky_events_silent.nut` y `sky_scavenge_cans_cvars.nut`, adaptados en `amap.nut` |
 | anv_maptrigs.nut | Tsuey, Jacob y Rayman1103, con contribuciones de Daroot Leafstorm | [L4D2 Community Update](https://github.com/Tsuey/L4D2-Community-Update); [Dev Thread: Map fixes for Valve](https://steamcommunity.com/app/550/discussions/1/1651043320659915818/) | Arreglos de triggers de la actualización comunitaria The Last Stand / L4D2 Community Update, incluidos en `anv_maptrigs.nut` |
-| Anti-rush (portedAntiRushPlugin) | SilverShot (Silvers) | [AlliedModders t=322392](https://forums.alliedmods.net/showthread.php?t=322392), [SilvDev/Anti_Rush](https://github.com/SilvDev/Anti_Rush) | Plugin original de SourceMod, portado a VScript en `atfunc.nut:683` |
+| Anti-rush (portedAntiRushPlugin) | SilverShot (Silvers) | [AlliedModders t=322392](https://forums.alliedmods.net/showthread.php?t=322392), [SilvDev/Anti_Rush](https://github.com/SilvDev/Anti_Rush) | Port a VScript de Anti-Rush 1.26 en `atfunc.nut:683`. Teletransportes apagados por defecto; distancias de este mod 1810/990 |
 | Custom Weapons Example y Custom Scripted Weapon Guide | [Rectus](https://steamcommunity.com/id/rectus) | [GitHub](https://github.com/Rectus/l4d2-vscripts), [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=638790000); [Custom Scripted Weapon Guide](https://www.gamemaps.com/guide/178) | Base de `custom_weapon_controller.nut`, `custom_weapon_controller_firebreath.nut`, `custom_riotshield.nut` y `custom_barnacle.nut` |
 | Lockdown System | cravenge, Harry | [AlliedModders t=281305](https://forums.alliedmods.net/showthread.php?t=281305) | El balanceador cambia sus convars; el plugin no está en este repositorio |
 | Mutant Tanks | Psyk0tik (Crasher_3637) | [AlliedModders t=302140](https://forums.alliedmods.net/showthread.php?t=302140) | El balanceador cambia mt_pluginenabled |
@@ -817,6 +833,6 @@ mapspawn //anniversary
 | VSLib Developer Guide - Notifications | [Rayman1103](https://steamcommunity.com/id/Rayman1103) | [GameMaps](https://www.gamemaps.com/guide/24) | Guía de referencia de VSLib |
 | [L4D2] vscripts2020-07-16 | c_d..0g C_D.og | [XYGamers](http://www.xygamers.com/forum.php?mod=viewthread&tid=25602) (no disponible) | Crédito del README original; uso exacto en el código: sin confirmar |
 | Left 4 Dead 2 VScript Framework's Processes — Map Scripts Loading | Valve | [Google Slides](https://docs.google.com/presentation/d/1PBdTVsN-MFRWECDb34QjfbWi52OBjxzUkRflozJiZyI/edit?usp=sharing) | Presentación de referencia sobre la carga de scripts por mapa |
-| Modificaciones de los finales y eventos de Valve en `amap.nut` | sin confirmar | sin confirmar | Ajustes añadidos sobre los scripts de eventos y finales de cada mapa |
+| Finales y eventos de Valve en `amap.nut` | Valve | [L4D2 VScripts](https://developer.valvesoftware.com/wiki/L4D2_Vscripts) | Scripts de finales y de eventos de Valve, incluidos los de Streets, adaptados en este repositorio |
 
 Nota: Biblia solo hay una, la de nuestro Señor Jesucristo; por eso este documento se llama Manual de VScript.
