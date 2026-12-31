@@ -481,6 +481,71 @@
 	return false;
 }
 
+::nowAntiRushInSpecialState <- function(player)
+{
+	if (player == null || !player.IsAlive())
+		return false;
+	if (player.IsIncapacitated())
+		return true;
+	if (nowAntiRushHasEntProp(player, "m_useActionTarget"))
+		return true;
+	if (nowAntiRushHasEntProp(player, "m_reviveOwner") || nowAntiRushHasEntProp(player, "m_reviveTarget"))
+		return true;
+	if (player.IsCarryVictim() || player.IsPummelVictim())
+		return true;
+	if (nowAntiRushOnElevator(player))
+		return true;
+	return false;
+}
+
+::nowAntiRushFindSpecialSurvivor <- function()
+{
+	foreach (survivor in ::VSLib.EasyLogic.Players.Survivors())
+	{
+		if (nowAntiRushInSpecialState(survivor))
+			return survivor;
+	}
+	return null;
+}
+
+::nowAntiRushCanTeleport <- function(idx)
+{
+	if (!("nowAntiRushTeleportLast" in getroottable()) || nowAntiRushTeleportLast == null)
+		::nowAntiRushTeleportLast <- {};
+	local cooldown = nowAntiRushTime;
+	if (cooldown == null || cooldown <= 0)
+		cooldown = 10;
+	local now = Time();
+	if (!(idx in nowAntiRushTeleportLast) || nowAntiRushTeleportLast[idx] <= now)
+	{
+		nowAntiRushTeleportLast[idx] <- now + cooldown;
+		return true;
+	}
+	return false;
+}
+
+::nowAntiRushGroupToSurvivor <- function(anchor)
+{
+	if (anchor == null)
+		return;
+	if (!(nowflTeleportRusher || nowflTeleportSlacker))
+		return;
+	foreach (survivor in ::VSLib.EasyLogic.Players.Survivors())
+	{
+		if (!survivor.IsAlive())
+			continue;
+		if (survivor.GetIndex() == anchor.GetIndex())
+			continue;
+		if (nowAntiRushIsPinned(survivor) || nowAntiRushInSpecialState(survivor))
+			continue;
+		if (!nowAntiRushCanTeleport(survivor.GetIndex()))
+			continue;
+		survivor.TeleportTo(anchor);
+		if (nowAntiRushCanHint(nowAntiRushHintLast, survivor.GetIndex(), nowAntiRushTime))
+			survivor.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");
+	}
+}
+
 ::nowAntiRushCanHint <- function(tbl, idx, cooldown)
 {
 	if (cooldown == null || cooldown <= 0)
@@ -515,7 +580,7 @@
 	if (!(nowPlayersinGame > 2 || debugOn))
 		return false;
 
-	if (nowAntiRushTanks == 0)
+	if (nowAntiRushDisableWithTank || nowAntiRushTanks == 0)
 	{
 		GetInfectedStats(nowinfStats);
 		if (("Tanks" in nowinfStats) && nowinfStats.Tanks > 0)
@@ -567,18 +632,15 @@
 			ClientPrint(null, 3, BLUE+"[AR] flow %f "+flow);	
 		}
 
-		// Anti-Rush 1.26: skip survivors who should not affect flow averages.
-		if (nowAntiRushIncapped && incapped >= nowAntiRushIncapped && survivor.IsIncapacitated())
-			continue;
-		if (nowAntiRushHasEntProp(survivor, "m_useActionTarget"))
-			continue;
-		if (nowAntiRushHasEntProp(survivor, "m_reviveOwner") || nowAntiRushHasEntProp(survivor, "m_reviveTarget"))
-			continue;
-		if (survivor.IsCarryVictim())
-			continue;
-		if (nowAntiRushOnElevator(survivor))
-			continue;
-		// L4D2_GetQueuedPummelAttacker has no confirmed VScript equivalent; omitted.
+		// Mode 0 ignores special states. Modes 1 and 2 keep the upstream exclusions.
+		if (nowAntiRushStateMode != 0)
+		{
+			if (nowAntiRushIncapped && incapped >= nowAntiRushIncapped && survivor.IsIncapacitated())
+				continue;
+			if (nowAntiRushInSpecialState(survivor))
+				continue;
+			// L4D2_GetQueuedPummelAttacker has no confirmed VScript equivalent; omitted.
+		}
 
 		if(flow && flow != -9999.0 ) // Invalid flows
 		{
@@ -627,6 +689,8 @@
 		::nowAntiRushHintWarn <- {};
 	if (!("nowAntiRushHintLast" in getroottable()) || nowAntiRushHintLast == null)
 		::nowAntiRushHintLast <- {};
+	if (!("nowAntiRushTeleportLast" in getroottable()) || nowAntiRushTeleportLast == null)
+		::nowAntiRushTeleportLast <- {};
 	
 	if (nowAntiRushShouldRun())
 	{
@@ -636,6 +700,11 @@
 		}
 		
 		calculatePositions(arg);
+
+		local specialSurvivor = nowAntiRushFindSpecialSurvivor();
+		local blockTeleports = (nowAntiRushStateMode == 1 && specialSurvivor != null);
+		if (nowAntiRushStateMode == 2 && specialSurvivor != null)
+			nowAntiRushGroupToSurvivor(specialSurvivor);
 		
 		if( countflow >= nowAntiRushPlayers )
 		{			
@@ -703,7 +772,7 @@
 								ClientPrint(null, 3, BLUE+"[AR] RUSH: "+player.GetName()+"= distance "+distance);
 							}
 
-							if (nowflTeleportRusher && nowAntiRushIsPinned(player) == false)
+							if (nowAntiRushStateMode != 2 && !blockTeleports && nowflTeleportRusher && nowAntiRushIsPinned(player) == false && nowAntiRushCanTeleport(player.GetIndex()))
 							{
 								player.TeleportTo(player2);
 								flowlist[i]=flowlist[x];
@@ -714,7 +783,7 @@
 								{
 									local player3 = ::VSLib.Player(survivorlist[i+1]);
 									
-									if ((flowlist[i]-flowlist[x]>760+nowAntiRushAddRange) && nowAntiRushIsPinned(player3) == false)
+									if ((flowlist[i]-flowlist[x]>760+nowAntiRushAddRange) && nowAntiRushIsPinned(player3) == false && nowAntiRushCanTeleport(player3.GetIndex()))
 									{
 										player3.TeleportTo(player2);
 										player3.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");
@@ -822,7 +891,7 @@
 						{
 							ClientPrint(null, 3, "[AR] SLOW: "+player.GetName()+"= distance "+distance);
 						}
-						if (nowflTeleportSlacker && nowAntiRushIsPinned(player) == false)
+						if (nowAntiRushStateMode != 2 && !blockTeleports && nowflTeleportSlacker && nowAntiRushIsPinned(player) == false && nowAntiRushCanTeleport(player.GetIndex()))
 						{
 							player.TeleportTo(player2);
 							flowlist[i]=flowlist[x];

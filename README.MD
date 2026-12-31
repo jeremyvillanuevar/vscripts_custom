@@ -181,7 +181,7 @@ Para ocultar este HUD, cambia `::Show_Player_Hud<-true;` a `::Show_Player_Hud<-f
 
 ### Anti-rush
 
-`portedAntiRushPlugin()` (`atfunc.nut:621`) se ejecuta cada segundo. Funciona antes del final si hay más de 2 jugadores, o siempre que esté activo el modo de depuración.
+`portedAntiRushPlugin()` (`atfunc.nut:683`) se ejecuta cada segundo. Funciona antes del final si hay más de 2 jugadores, o siempre que esté activo el modo de depuración.
 
 - Si se activa el teletransporte de jugadores adelantados, advierte a quien se adelanta demasiado y lo teletransporta junto a otro superviviente; ese teletransporte también provoca un evento de pánico.
 - Si se activa el teletransporte de jugadores atrasados, teletransporta hacia adelante a quien se queda demasiado atrás.
@@ -199,6 +199,8 @@ Los dos teletransportes de supervivientes vienen **desactivados por defecto (`fa
 | `nowflSpeedAhead` | 25 | Reduce la velocidad de los jugadores adelantados. |
 | `nowflSpeedBehind` | 27 | Aumenta la velocidad de los jugadores atrasados. |
 | `nowflTankAhead` | 29 | Mueve los Tanks hacia el jugador adelantado. |
+| `nowAntiRushDisableWithTank` | 43 | **`false` por defecto**, igual que Anti-Rush 1.26: el anti-rush sigue activo aunque haya Tanks vivos. Cámbiala a `true` para desactivar el anti-rush mientras haya cualquier Tank vivo. |
+| `nowAntiRushStateMode` | 48 | Estados especiales: incapacitado, curando, reanimando, cargado o golpeado por un Charger, o en un ascensor. **`1` por defecto.** `0` ignora esos estados y teletransporta como siempre. `1` bloquea los teletransportes mientras cualquier superviviente esté en uno de esos estados. `2` teletransporta a todos junto a ese superviviente, solo si `nowflTeleportRusher` o `nowflTeleportSlacker` está activo; si ambos están apagados, el modo 2 no hace nada. No teletransporta a quien está inmovilizado y reutiliza el intervalo de `nowAntiRushTime`. |
 
 Se corrigió el error por el que el teletransporte de los jugadores atrasados no comprobaba `nowflTeleportSlacker`: ahora ese teletransporte solo ocurre cuando `nowflTeleportSlacker` es `true`. Para desactivar todo el anti-rush, comenta la llamada `portedAntiRushPlugin(arg);` de `atfunc.nut:180`.
 
@@ -782,7 +784,7 @@ mapspawn //anniversary
 | `amap.nut` y archivos `a*.nut` (The Alternate Difficulties Mod, TADM, versión 2.5) | jetSetWilly II (cabecera de los archivos); un mod de China | [Steam de jetSetWilly II](https://steamcommunity.com/id/jetsetwillyuncensored/); XYGamers (no disponible) | Lógica por mapa de `amap.nut` y datos y funciones de los archivos `a*.nut`. `amap.nut` también incluye eventos de Sky adaptados (ver la fila de Sky) |
 | Notas y eventos por mapa de Sky | JaneDoe, Electrik y Visor; Stripper: JaneDoe y Electrik | [Attano/Sky](https://github.com/Attano/Sky) | Notas de [Cambios por campaña y mapa](#cambios-por-campaña-y-mapa); scripts `sky_event_c1m1_hotel.nut`, `sky_events_in_front.nut`, `sky_events_in_any_where.nut`, `sky_events_silent.nut` y `sky_scavenge_cans_cvars.nut`, adaptados en `amap.nut` |
 | anv_maptrigs.nut | Tsuey, Jacob y Rayman1103, con contribuciones de Daroot Leafstorm | [L4D2 Community Update](https://github.com/Tsuey/L4D2-Community-Update); [Dev Thread: Map fixes for Valve](https://steamcommunity.com/app/550/discussions/1/1651043320659915818/) | Arreglos de triggers de la actualización comunitaria The Last Stand / L4D2 Community Update, incluidos en `anv_maptrigs.nut` |
-| Anti-rush (portedAntiRushPlugin) | SilverShot (Silvers) | [AlliedModders t=322392](https://forums.alliedmods.net/showthread.php?t=322392), [SilvDev/Anti_Rush](https://github.com/SilvDev/Anti_Rush) | Plugin original de SourceMod, portado a VScript en `atfunc.nut:621` |
+| Anti-rush (portedAntiRushPlugin) | SilverShot (Silvers) | [AlliedModders t=322392](https://forums.alliedmods.net/showthread.php?t=322392), [SilvDev/Anti_Rush](https://github.com/SilvDev/Anti_Rush) | Plugin original de SourceMod, portado a VScript en `atfunc.nut:683` |
 | Custom Weapons Example y Custom Scripted Weapon Guide | [Rectus](https://steamcommunity.com/id/rectus) | [GitHub](https://github.com/Rectus/l4d2-vscripts), [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=638790000); [Custom Scripted Weapon Guide](https://www.gamemaps.com/guide/178) | Base de `custom_weapon_controller.nut`, `custom_weapon_controller_firebreath.nut`, `custom_riotshield.nut` y `custom_barnacle.nut` |
 | Lockdown System | cravenge, Harry | [AlliedModders t=281305](https://forums.alliedmods.net/showthread.php?t=281305) | El balanceador cambia sus convars; el plugin no está en este repositorio |
 | Mutant Tanks | Psyk0tik (Crasher_3637) | [AlliedModders t=302140](https://forums.alliedmods.net/showthread.php?t=302140) | El balanceador cambia mt_pluginenabled |

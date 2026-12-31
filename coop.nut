@@ -38,10 +38,19 @@ IncludeScript ("debug.nut");
 	::nowAntiRushWarnTime <- 15.0;
 	::nowAntiRushTime <- 10;
 	::nowAntiRushTanks <- 1; // 0=disable anti-rush while Tanks are alive
+	// false = default de Anti-Rush 1.26: el anti-rush sigue activo con Tanks vivos.
+	// true = desactiva el anti-rush mientras haya cualquier Tank vivo.
+	::nowAntiRushDisableWithTank <- false;
+	// Estados especiales: incapacitado, curando, reanimando, cargado/golpeado por Charger, o en ascensor.
+	// 0 = teletransporte normal: ignora esos estados y teletransporta como siempre.
+	// 1 = bloquear teletransportes mientras cualquier superviviente este en uno de esos estados (por defecto; coincide con las exclusiones del upstream).
+	// 2 = teletransportar a todos junto al superviviente que esta en ese estado. Respeta nowflTeleportRusher/nowflTeleportSlacker; si ambos estan apagados, el modo 2 no hace nada.
+	::nowAntiRushStateMode <- 1;
 	::nowAntiRushRangeLead <- 1810.0;
 	::nowAntiRushRangeLast <- 990.0;
 	::nowAntiRushHintWarn <- {};
 	::nowAntiRushHintLast <- {};
+	::nowAntiRushTeleportLast <- {};
 	::survivorlist <-[];
 	::speedlist <-[];
 	::flowlist <-[];
