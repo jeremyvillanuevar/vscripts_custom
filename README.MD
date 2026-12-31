@@ -22,7 +22,7 @@ Este repositorio recopila y adapta el trabajo de otros autores. Todos ellos se r
 
 Léelo antes de instalar estos scripts en tu servidor de Left 4 Dead 2. Este mod cambia automáticamente algunas opciones del servidor. Las referencias de línea corresponden a la versión pública revisada y pueden variar tras los cambios descritos aquí.
 
-**English summary:** This mod repeatedly overrides settings of other plugins, replaces generic scripts on every map, shows a hard-coded server tag and adds a custom weapon. Anti-rush player teleports are disabled by default and must be explicitly enabled. The script no longer changes `sv_steamgroup`. The commented `helms_deep` block has been removed.
+**English summary:** This mod repeatedly overrides settings of other plugins, replaces generic scripts on every map, shows a hard-coded server tag and adds a custom weapon. Anti-rush player teleports are disabled by default and must be explicitly enabled. The script no longer changes `sv_steamgroup`. The commented `helms_deep` block has been removed. The anti-rush update (port of Anti-Rush 1.26, including `nowAntiRushStateMode` and `nowAntiRushDisableWithTank`) has not been tested on a game server yet; test it before using it in production.
 
 ### 1. Balanceador automático
 
@@ -75,6 +75,10 @@ Cada operador configura su propio grupo en `server.cfg`. El único grupo que que
 ```
 
 Gracias al administrador de **AoC Gamers**, @lechuga16, por reportarlo en el [issue #1](https://github.com/jeremyvillanuevar/vscripts_custom/issues/1).
+
+### 6. Anti-rush sin probar en un servidor
+
+La actualización del anti-rush (port de Anti-Rush 1.26, incluidas `nowAntiRushStateMode` y `nowAntiRushDisableWithTank`) **aún no se ha probado en un servidor de juego**. Pruébala antes de usarla en producción.
 
 ---
 
