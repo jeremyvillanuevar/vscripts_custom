@@ -85,6 +85,7 @@ La actualización del anti-rush (port de Anti-Rush 1.26, incluidas `nowAntiRushS
 ## Contenido
 
 - [Instalación](#instalación)
+- [Actualización desde versiones anteriores](#actualización-desde-versiones-anteriores)
 - [Funciones del servidor](#funciones-del-servidor)
 - [Cambios por campaña y mapa](#cambios-por-campaña-y-mapa)
 - [Manual de VScript](#manual-de-vscript)
@@ -99,6 +100,12 @@ Uso de este framework:
 2. Haz una copia de seguridad de tu configuración actual. Sube `vscripts_override.cfg` a `left4dead2\addons\sourcemod\data`, o combínalo con el que ya tengas.
 3. Copia todos los archivos del GitHub a `left4dead2\scripts\vscripts\vscripts_custom`.
 4. Revisa el [DISCLAIMER](#disclaimer) y personaliza las opciones de abajo antes de abrir el servidor.
+
+## Actualización desde versiones anteriores
+
+Si usaste una versión anterior de este repositorio, puedes borrar el archivo `_vslib_global_cache.tbl` con el servidor detenido, para que no queden datos de jugadores almacenados. Esta versión ya no crea ni lee ese archivo y ya no guarda direcciones IP.
+
+English: If you used a previous version, you can delete `_vslib_global_cache.tbl` with the server stopped; this version no longer creates or reads that file and no longer stores IP addresses.
 
 ### Archivos principales
 
