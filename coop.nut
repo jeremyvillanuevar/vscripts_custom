@@ -17,16 +17,31 @@ IncludeScript ("debug.nut");
 	::nowLocalScriptExec <- 0
 	::nowinScriptfromaMap <- false;
 	::nowWanderingPermit <- true;
-	//Teleport the one ahead
-	::nowflTeleportRusher <- true;
-	//Teleport the one behind
-	::nowflTeleportSlacker <- true;
+	//Teleport the one ahead (opt-in; default off)
+	::nowflTeleportRusher <- false;
+	//Teleport the one behind (opt-in; default off)
+	::nowflTeleportSlacker <- false;
 	//Slows the one ahead
 	::nowflSpeedAhead <- true;
 	//Speeds the one behind
 	::nowflSpeedBehind <- true;
 	//Teleport Tanks to the one Ahead
 	::nowflTankAhead <- true;
+	// Anti-Rush 1.26 options. Distances keep this mod's 1810/990 (upstream uses 3000).
+	::nowAntiRushPlayers <- 3;
+	::nowAntiRushFinale <- 0; // 0=off when finale starts (current port), 1=all finales, 2=gauntlet only
+	::nowAntiRushIncapped <- 0;
+	::nowAntiRushHealth <- 0;
+	::nowAntiRushHealth2 <- 0;
+	::nowAntiRushFlash <- 0; // 0=off. Upstream default is 1, kept off here with health drain.
+	::nowAntiRushSound <- ""; // empty=off. Upstream default is player/neck_snap_01.wav
+	::nowAntiRushWarnTime <- 15.0;
+	::nowAntiRushTime <- 10;
+	::nowAntiRushTanks <- 1; // 0=disable anti-rush while Tanks are alive
+	::nowAntiRushRangeLead <- 1810.0;
+	::nowAntiRushRangeLast <- 990.0;
+	::nowAntiRushHintWarn <- {};
+	::nowAntiRushHintLast <- {};
 	::survivorlist <-[];
 	::speedlist <-[];
 	::flowlist <-[];

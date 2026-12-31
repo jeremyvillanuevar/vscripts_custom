@@ -310,9 +310,9 @@
 		distanciamapAreaOpen=450.0;
 		
 	local player = ::VSLib.Player(survivorlist[posSurvivor]);
-	local distanciadefaultfar=1810.0;
+	local distanciadefaultfar=nowAntiRushRangeLead;
 	local maximoparaRushTP=distanciadefaultfar+distanciamapAreaOpen+nowAntiRushAddRange;
-	local distanciadefaultnear=990.0;
+	local distanciadefaultnear=nowAntiRushRangeLast;
 	local minimoparaJuntarTP=distanciadefaultnear+distanciamapAreaOpen+nowAntiRushAddRange;
 	if (( (developer() > 0) || (DEBUG == 1 && DEBUGSPEED == 1 ) ))
 	{
@@ -450,6 +450,94 @@
 		
 	}
 }
+::nowAntiRushHasEntProp <- function(player, prop)
+{
+	if (player == null || !player.HasNetProp(prop))
+		return false;
+	local val = player.GetNetPropInt(prop);
+	if (val == null)
+		return false;
+	return (val > 0);
+}
+
+::nowAntiRushOnElevator <- function(player)
+{
+	if (player == null || !player.HasNetProp("m_hGroundEntity"))
+		return false;
+	local ground = player.GetNetPropEntity("m_hGroundEntity");
+	if (ground == null || !ground.IsEntityValid())
+		return false;
+	return (ground.GetClassname() == "func_elevator");
+}
+
+::nowAntiRushIsPinned <- function(player)
+{
+	if (player == null)
+		return true;
+	if (player.IsIncapacitated() || player.IsHangingFromLedge())
+		return true;
+	if (player.IsTongueVictim() || player.IsPounceVictim() || player.IsBeingJockeyed() || player.IsCarryVictim() || player.IsPummelVictim())
+		return true;
+	return false;
+}
+
+::nowAntiRushCanHint <- function(tbl, idx, cooldown)
+{
+	if (cooldown == null || cooldown <= 0)
+		return false;
+	local now = Time();
+	if (!(idx in tbl) || tbl[idx] <= now)
+	{
+		tbl[idx] <- now + cooldown;
+		return true;
+	}
+	return false;
+}
+
+::nowAntiRushDamageClient <- function(player, damage)
+{
+	if (player == null || damage == null || damage <= 0)
+		return;
+	player.Damage(damage, 0, null);
+	if (nowAntiRushFlash == 1)
+		Utils.FadeScreen(player, 255, 0, 0, 100, 0.1, 0.1);
+	else if (nowAntiRushFlash == 2)
+		Utils.FadeScreen(player, 255, 255, 255, 100, 0.1, 0.1);
+	else if (nowAntiRushFlash == 3)
+		Utils.FadeScreen(player, 0, 0, 0, 100, 0.1, 0.1);
+	if (nowAntiRushSound != null && nowAntiRushSound != "")
+		player.PlaySound(nowAntiRushSound);
+}
+
+::nowAntiRushShouldRun <- function()
+{
+	local debugOn = ((developer() > 0) || (DEBUG == 1));
+	if (!(nowPlayersinGame > 2 || debugOn))
+		return false;
+
+	if (nowAntiRushTanks == 0)
+	{
+		GetInfectedStats(nowinfStats);
+		if (("Tanks" in nowinfStats) && nowinfStats.Tanks > 0)
+			return false;
+	}
+
+	if (nowAntiRushFinale == 1)
+		return true;
+
+	if (nowAntiRushFinale == 2)
+	{
+		if (nowFinaleStarted == 0)
+			return true;
+		local finaleType = Utils.GetFinaleType();
+		if (finaleType == null)
+			return true;
+		return (finaleType == 1);
+	}
+
+	return (nowFinaleStarted == 0);
+}
+
 ::calculatePositions <- function(arg)
 {
 	local flow=-1;
@@ -457,7 +545,19 @@
 	survivorlist =[];
 	speedlist =[];
 	flowlist =[];
+	local aliveSurvivors = [];
+	local incapped = 0;
+
 	foreach ( survivor in ::VSLib.EasyLogic.Players.Survivors() )
+	{
+		if (!survivor.IsAlive())
+			continue;
+		aliveSurvivors.append(survivor);
+		if (nowAntiRushIncapped && survivor.IsIncapacitated())
+			incapped++;
+	}
+
+	foreach ( survivor in aliveSurvivors )
 	{
 		flow = survivor.GetFlowDistance();
 		
@@ -466,57 +566,69 @@
 			ClientPrint(null, 3, BLUE+"[AR] clients[i] %N "+survivor.GetName()+" %d "+survivor.GetIndex());	
 			ClientPrint(null, 3, BLUE+"[AR] flow %f "+flow);	
 		}
-		if(survivor.IsAlive() && (flow && flow != -9999.0 )) // Invalid flows
+
+		// Anti-Rush 1.26: skip survivors who should not affect flow averages.
+		if (nowAntiRushIncapped && incapped >= nowAntiRushIncapped && survivor.IsIncapacitated())
+			continue;
+		if (nowAntiRushHasEntProp(survivor, "m_useActionTarget"))
+			continue;
+		if (nowAntiRushHasEntProp(survivor, "m_reviveOwner") || nowAntiRushHasEntProp(survivor, "m_reviveTarget"))
+			continue;
+		if (survivor.IsCarryVictim())
+			continue;
+		if (nowAntiRushOnElevator(survivor))
+			continue;
+		// L4D2_GetQueuedPummelAttacker has no confirmed VScript equivalent; omitted.
+
+		if(flow && flow != -9999.0 ) // Invalid flows
 		{
-			survivorlist.insert(countflow,survivor.GetIndex());
-			flowlist.insert(countflow,flow);
-			speedlist.insert(countflow,1);
-			countflow++
-			//index = aList.Push(flow);
-			//aList.Set(index, client, 1);
+			survivorlist.append(survivor.GetIndex());
+			flowlist.append(flow);
+			speedlist.append(1);
+			countflow++;
 		}
 	}
 	if (flowlist.len()<0)
 		countflow=0;
-		else 
+	else 
 		countflow=flowlist.len();//deja de ser indice
 	
-	//flowlist.sort(CompareFlow);
+	// Full descending sort by flow. A single neighbour pass left 3+ players unordered.
 	for (local i = 0; i < countflow-1; i++ )
-	{	
-		local temp1,temp2;
-			
-		//if (flowlist[i]>flowlist[i+1])
-		//{
-			/*
-			temp1=flowlist[i+1]
-			temp2=survivorlist[i+1]
-			flowlist[i+1]=flowlist[i]
-			survivorlist[i+1]=survivorlist[i]
-			flowlist[i]=temp1
-			survivorlist[i]=temp2				
-			*/
-		//}
-		//else 
-		if(flowlist[i]<flowlist[i+1])
+	{
+		for (local j = 0; j < countflow-1-i; j++ )
 		{
-			temp1=flowlist[i]
-			temp2=survivorlist[i]
-			flowlist[i]=flowlist[i+1]
-			survivorlist[i]=survivorlist[i+1]
-			flowlist[i+1]=temp1
-			survivorlist[i+1]=temp2				
+			if(flowlist[j]<flowlist[j+1])
+			{
+				local tempFlow=flowlist[j];
+				local tempSurv=survivorlist[j];
+				local tempSpeed=speedlist[j];
+				flowlist[j]=flowlist[j+1];
+				survivorlist[j]=survivorlist[j+1];
+				speedlist[j]=speedlist[j+1];
+				flowlist[j+1]=tempFlow;
+				survivorlist[j+1]=tempSurv;
+				speedlist[j+1]=tempSpeed;
+			}
 		}
 	}
 }
+
+// Anti-Rush portado a VScript desde [L4D & L4D2] Anti Rush 1.26 (04-Jan-2026)
+// Autor original: SilverShot (Silvers)
+// https://forums.alliedmods.net/showthread.php?t=322392
+// https://github.com/SilvDev/Anti_Rush
 ::portedAntiRushPlugin <- function(arg)
 {
-	//Author: Silvers
-	local sizeHordeModifier = mSHMfM;
 	local mapArea = mAAN;
 	local flow=-1;
+
+	if (!("nowAntiRushHintWarn" in getroottable()) || nowAntiRushHintWarn == null)
+		::nowAntiRushHintWarn <- {};
+	if (!("nowAntiRushHintLast" in getroottable()) || nowAntiRushHintLast == null)
+		::nowAntiRushHintLast <- {};
 	
-	if (nowFinaleStarted==0 && (nowPlayersinGame > 2 || ( (developer() > 0) || (DEBUG == 1))))
+	if (nowAntiRushShouldRun())
 	{
 		if (( (developer() > 0) || (DEBUG == 1 )))
 		{
@@ -525,28 +637,18 @@
 		
 		calculatePositions(arg);
 		
-		if( countflow >= 2 )
+		if( countflow >= nowAntiRushPlayers )
 		{			
 			if ( (developer() > 0) || (DEBUG == 1 ))
 			{
 				ClientPrint(null, 3, BLUE+"[AR] countflow "+countflow);	
 			}
-			local clientflowAvg;
-			local clientflowFirst;
-			local clientflowNear;
 			local lastFlow;
 			local distance;		
-			local teleportedahead =false;
 			local client=-1;
-			local clientflowposRusher;
 			local distanciamapAreaOpen = 0;
 			if (mapArea="open")
 				distanciamapAreaOpen=450;
-			// ::nowflTeleportRusher <- true
-			// ::nowflTeleportSlacker <- true
-			// ::nowflSpeedAhead <- true
-			// ::nowflSpeedBehind <- true
-			//nowflTankAhead
 				
 			if ( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1))
 			{
@@ -561,7 +663,6 @@
 				{
 					ClientPrint(null, 3, BLUE+"[AR] client i "+i+"= %N "+player.GetName()+" %d "+player.GetIndex());
 				}				
-				local flowBack = true;
 				// Only check nearest half of survivor pack.
 				if (( i < countflow / 2 ))
 				{				
@@ -575,131 +676,94 @@
 					for( local x = i + 1; x <= countflow / 2; x++ )
 					{
 						local player2 = ::VSLib.Player(survivorlist[x]);
-						lastFlow = flowlist[x];//aList.Get(x, 0);
-						distance = flowlist[i]-flowlist[x];//flow - lastFlow;
-						// if distance 0
-						// speed 1
-						// if distance 2000
-						// speed 0
-						// 0 -- 1
-						// 2000 -- 0
-						// speed  --- y
-						//m= (1-0)/(0-2000)= 1/-2000
-						//y= mx+b;
-						//1= (1/-2000)*0+b
-						//b=1
-						local distanciadefault=1810;
-						local maximoparaRushTP=distanciadefault+distanciamapAreaOpen+nowAntiRushAddRange;
-						// local comienzaNecesitaApoyo=500;
-						// local speed= (-1/(comienzaNecesitaApoyo-maximoparaRushTP))* (distance)+ 0.666;
-						// if (( (developer() > 0) || (DEBUG == 1))&&DEBUGAR)
-						// {
-							// ClientPrint(null, 3, BLUE+"[AR] client x "+x+"= %N "+player2.GetName()+" %d "+player2.GetIndex());
-							// ClientPrint(null, 3, BLUE+"[AR] client x "+x+" = lastFlow %f"+lastFlow);
-							// ClientPrint(null, 3, BLUE+"[AR] flow - lastFlow "+distance);
-							// ClientPrint(null, 3, BLUE+"[AR] Calculated speed "+speed);
-						// }						
-						// if ((distance>comienzaNecesitaApoyo)&&nowflSpeedAhead)
-						// {
-							// if (speedlist[i]>speed)
-								// speedlist[i]=speed;
-						// }
-						// else speedlist[i]=1.0;
-						// player.SetNetProp("m_flLaggedMovementValue", speedlist[i] );
+						lastFlow = flowlist[x];
+						distance = flowlist[i]-flowlist[x];
+						local maximoparaRushTP=nowAntiRushRangeLead+distanciamapAreaOpen+nowAntiRushAddRange;
 						local warndistance=360;
-						// Warn ahead hint
-						if ((distance > maximoparaRushTP-warndistance)&&nowflTeleportRusher)//1750 is antirush
+						local warnRange=maximoparaRushTP-warndistance;
+
+						// Warn ahead hint, at most every nowAntiRushWarnTime seconds.
+						if (nowAntiRushWarnTime && distance > warnRange && distance <= maximoparaRushTP && nowflTeleportRusher)
 						{
 							if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 							{
 								ClientPrint(null, 3, BLUE+"[AR] warn ahead hint");
 							}
-							//g_fHintWarn[client] = GetGameTime() + g_fCvarWarnTime;
-
-							//if( g_iCvarType == 1 )
-							//	ClientHintMessage(client, "Warn_Slowdown");
-							//else
-							//	ClientHintMessage(client, "Warn_Ahead");							
-							player.ShowHint("[AR] Avanza con el equipo, ayúdalos a avanzar.",1);
+							if (nowAntiRushCanHint(nowAntiRushHintWarn, player.GetIndex(), nowAntiRushWarnTime))
+								player.ShowHint("[AR] Avanza con el equipo, ayúdalos a avanzar.",1);
 							cmd_nb_rush_player_command(player.GetIndex());
 						}
 						
 						// Compare higher flow with next survivor, they're rushing
-						if ((distance > maximoparaRushTP)&&nowflTeleportRusher)//1750 is antirush
+						if (distance > maximoparaRushTP)
 						{
 							if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 							{
-								ClientPrint(null, 3, "[AR] (distance > maximoparaRushTP)&&nowflTeleportRusher)");
+								ClientPrint(null, 3, "[AR] rush distance > maximoparaRushTP");
 								ClientPrint(null, 3, BLUE+"[AR] RUSH: "+player.GetName()+"= distance "+distance);
 							}
-							// PrintToServer("RUSH: %N %f", client, distance);
-							flowBack = false;							
-							
-							//float vPos[3];
-							
-							//GetClientAbsOrigin(clientflowNear, vPos);
-							//CPrintToChatAll("%s",rawmsg);
-							//TeleportEntity(client, vPos, NULL_VECTOR, NULL_VECTOR);	
-							player.TeleportTo(player2);
-							flowlist[i]=flowlist[x];
-							if (teleportedahead==false)
-								clientflowposRusher=i;
-							//aList.Set(clientflowposRusher,aList.Get(clientAvgpos, 0),0);//tempflowii,0);
-							player.ShowHint("[AR] Regresaste por el equipo, te necesitan!");
-							Utils.ForcePanicEvent();
-							teleportedahead=true;
-							if (i==0 && x==2)
+
+							if (nowflTeleportRusher && nowAntiRushIsPinned(player) == false)
 							{
-								local player3 = ::VSLib.Player(survivorlist[i+1]);
-								
-								if ((flowlist[i]-flowlist[x]>760+nowAntiRushAddRange))
+								player.TeleportTo(player2);
+								flowlist[i]=flowlist[x];
+								if (nowAntiRushCanHint(nowAntiRushHintLast, player.GetIndex(), nowAntiRushTime))
+									player.ShowHint("[AR] Regresaste por el equipo, te necesitan!");
+								Utils.ForcePanicEvent();
+								if (i==0 && x==2)
 								{
-									player3.TeleportTo(player2);
-									player3.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");
-									//TeleportEntity(aList.Get(i+1, 1), vPos, NULL_VECTOR, NULL_VECTOR);	
-									flowlist[i+1]=flowlist[x];
-									//aList.Set(i+1,aList.Get(clientAvgpos, 0),0);//tempflowii,0);
-									if (( (developer() > 0) || (DEBUG&&DEBUGAR)))
+									local player3 = ::VSLib.Player(survivorlist[i+1]);
+									
+									if ((flowlist[i]-flowlist[x]>760+nowAntiRushAddRange) && nowAntiRushIsPinned(player3) == false)
 									{
-										ClientPrint(null, 3, "[AR] 2nd %d: "+(i+1)+" %N %d "+player3.GetName());
-										ClientPrint(null, 3, BLUE+"[AR] TP 2nd %d "+(i+1)+" to clientAvg: %N %d "+player2.GetName());
+										player3.TeleportTo(player2);
+										player3.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");
+										flowlist[i+1]=flowlist[x];
+										if (( (developer() > 0) || (DEBUG&&DEBUGAR)))
+										{
+											ClientPrint(null, 3, "[AR] 2nd %d: "+(i+1)+" %N %d "+player3.GetName());
+											ClientPrint(null, 3, BLUE+"[AR] TP 2nd %d "+(i+1)+" to clientAvg: %N %d "+player2.GetName());
+										}
 									}
 								}
 							}
-						}		
-						
-						// Compare higher flow with next survivor, they're rushing						
-						if ((distance > maximoparaRushTP)&&nowflTankAhead)//1750 is antirush
-						{
-							if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
+							else if (nowAntiRushHealth > 0)
 							{
-								ClientPrint(null, 3, "[AR] (distance > maximoparaRushTP)&&nowflTankAhead)");
-								ClientPrint(null, 3, BLUE+"[AR] SPAWNTANK");
+								if (nowAntiRushCanHint(nowAntiRushHintLast, player.GetIndex(), nowAntiRushTime))
+									player.ShowHint("[AR] Avanza con el equipo, ayúdalos a avanzar.",1);
+								nowAntiRushDamageClient(player, nowAntiRushHealth);
 							}
-							GetInfectedStats( nowinfStats );
-							if (nowinfStats.Tanks==0 && nowSpawnedTankRusher==false)
+
+							if (nowflTankAhead)
 							{
 								if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 								{
-									ClientPrint(null, 3, "SpawnTank");
+									ClientPrint(null, 3, "[AR] (distance > maximoparaRushTP)&&nowflTankAhead)");
+									ClientPrint(null, 3, BLUE+"[AR] SPAWNTANK");
 								}
-								SpawnTank(null,player);
-								nowSpawnedTankRusher=true;
-								Timers.AddTimer(90,false,setTimerFlag,nowSpawnedTankRusher);
-							}
-							else
-							//if (nowinfStats.Tanks==1 || nowSpawnedTankRusher==true)
-							{
-								if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
+								GetInfectedStats( nowinfStats );
+								if (nowinfStats.Tanks==0 && nowSpawnedTankRusher==false)
 								{
-									ClientPrint(null, 3, "Message Defeat Tank!");
+									if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
+									{
+										ClientPrint(null, 3, "SpawnTank");
+									}
+									SpawnTank(null,player);
+									nowSpawnedTankRusher=true;
+									Timers.AddTimer(90,false,setTimerFlag,nowSpawnedTankRusher);
 								}
-								local mensaje;
-								mensaje="Para avanzar derrota Tanks!";
-								ShowHUDTicker(3,"Tank",mensaje);
+								else
+								{
+									if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
+									{
+										ClientPrint(null, 3, "Message Defeat Tank!");
+									}
+									local mensaje;
+									mensaje="Para avanzar derrota Tanks!";
+									ShowHUDTicker(3,"Tank",mensaje);
+								}
 							}
-							//TimeTick4BossMsg=10;
-							break;	
+							break;
 						}
 					}
 				}
@@ -709,10 +773,10 @@
 				ClientPrint(null, 3, "[AR] g_fCvarRangeLast");
 			}
 			// Loop through survivors from lowest flow to mid-way through the pack.
-			for( local i = flowlist.len()-1; i > flowlist.len()/ 2; i-- )//8 jugadores i 7 al 5//9 j i 8 al 5
+			for( local i = flowlist.len()-1; i > flowlist.len()/ 2; i-- )
 			{
-				flow = flowlist[i];//aList.Get(i, 0);
-				client = survivorlist[i];//aList.Get(i, 1);
+				flow = flowlist[i];
+				client = survivorlist[i];
 				local player = ::VSLib.Player(client);
 				if (( (developer() > 0) ||(DEBUG == 1 &&DEBUGAR == 1)))
 				{
@@ -721,37 +785,12 @@
 					ClientPrint(null, 3, BLUE+"[AR] speed "+speedlist[i]);
 				}
 				// Loop through from next survivor to mid-way through the pack.
-				for( local x = i - 1; x < countflow; x++ )//8jugadores i 7 x 6 al 7, i 6 x 5 al 7, i 5 x 4 al 7//9j i 8 x 7 al 8
+				for( local x = i - 1; x < countflow; x++ )
 				{
-					lastFlow = flowlist[x];//aList.Get(x, 0);						
-					//clientAvg = survivorlist[x];//aList.Get(x, 1);
+					lastFlow = flowlist[x];
 					local player2 = ::VSLib.Player(survivorlist[x]);
-					//clientAvgpos = x;
-					distance = lastFlow - flow;//flow - lastFlow; inverted
-					//if( g_bEventStarted ) distance -= g_fEventExtended;
-					
-					// if distance 1500
-					// speed 2
-					// if distance 300
-					// speed 1
-					// 1500 -- 2
-					// 300 -- 1
-					// speed  --- y
-					//m= (2-1)/(1500-300)= 1/1200
-					//y= mx+b;
-					//1= (1/1200)*300+b
-					//b=1.33333
-					local distanciadefault=990;
-					local minimoparaJuntarTP=distanciadefault+distanciamapAreaOpen+nowAntiRushAddRange;
-					// local comienzaNecesitaApoyo=300;
-					// local speed= (1/(minimoparaJuntarTP-comienzaNecesitaApoyo))* (distance)+ 0.75;
-					// if ((distance>comienzaNecesitaApoyo)&&nowflSpeedBehind)
-					// {
-						// if (speedlist[i]<speed)
-							// speedlist[i]=speed;
-					// }
-					// else speedlist[i]=1.0;
-					// player.SetNetProp("m_flLaggedMovementValue", speedlist[i] );
+					distance = lastFlow - flow;
+					local minimoparaJuntarTP=nowAntiRushRangeLast+distanciamapAreaOpen+nowAntiRushAddRange;
 					if (( (developer() > 0) ||(DEBUG == 1 &&DEBUGAR == 1)))
 					{
 						ClientPrint(null, 3, BLUE+"[AR] client x "+x+"= %N "+player2.GetName()+" %d "+player2.GetIndex());
@@ -760,63 +799,47 @@
 					}
 						
 					local warndistance=540;
-					if (distance > minimoparaJuntarTP-warndistance)
+					local warnRange=minimoparaJuntarTP-warndistance;
+					if (nowAntiRushWarnTime && distance > warnRange && distance <= minimoparaJuntarTP)
 					{
 						if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 						{
 							ClientPrint(null, 3, "[AR] warn behind hint");
 						}
-						//g_fHintWarn[client] = GetGameTime() + g_fCvarWarnTime;
-
-						//ClientHintMessage(client, "Warn_Behind");
-						if (client==survivorlist[flowlist.len()-1])
-							player.ShowHint("[AR] Estas quedandote muy atrás, ve con un amigo.",0.8);
-						else
-							player.ShowHint("[AR] Apoya al que esta mas atrás.",0.8);							
+						if (nowAntiRushCanHint(nowAntiRushHintWarn, player.GetIndex(), nowAntiRushWarnTime))
+						{
+							if (client==survivorlist[flowlist.len()-1])
+								player.ShowHint("[AR] Estas quedandote muy atrás, ve con un amigo.",0.8);
+							else
+								player.ShowHint("[AR] Apoya al que esta mas atrás.",0.8);
+						}
 					}		
 		
-					// teleportedahead or they're behind
-					if( (distance > minimoparaJuntarTP) || teleportedahead)// && IsClientPinned(client) == false )
+					// They're behind: teleport only if nowflTeleportSlacker is enabled.
+					if( distance > minimoparaJuntarTP )
 					{
 						if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 						{
 							ClientPrint(null, 3, "[AR] SLOW: "+player.GetName()+"= distance "+distance);
 						}
-						// Compare lower flow with next survivor, they're behind
-						if (distance > minimoparaJuntarTP)
+						if (nowflTeleportSlacker && nowAntiRushIsPinned(player) == false)
 						{
-								
-							// if (teleportedahead)
-							// {							
-								// local player3 = ::VSLib.Player(survivorlist[clientflowposRusher]);
-								// player.TeleportTo(player3);
-								// flowlist[i]=flowlist[clientflowposRusher];
-								// if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
-								// {
-									// ClientPrint(null, 3, "[AR] teleportedahead");
-									// ClientPrint(null, 3, "[AR] TP to next to clientflowidRusher "+(clientflowposRusher)+" to clientflowidRusher: "+player3.GetName());
-								// }
-							// }
-							if (teleportedahead==false)
-								clientflowposRusher=0;
-							//clientflowidRusher= aList.Get(clientflowposRusher, 1);
-							local player3 = ::VSLib.Player(survivorlist[clientflowposRusher]);
-							player.TeleportTo(player3);
-							flowlist[i]=flowlist[clientflowposRusher];
-							//GetClientAbsOrigin(clientflowidRusher, vPos);
-							//posTel=clientflowposRusher;
-							//GetClientAbsOrigin(clientAvg, vPos);
+							player.TeleportTo(player2);
+							flowlist[i]=flowlist[x];
 							if (( (developer() > 0) || (DEBUG == 1 &&DEBUGAR == 1)))
 							{
-								ClientPrint(null, 3, "[AR] distance > g_fCvarRangeLast");
-								ClientPrint(null, 3, "[AR] TP to next to clientflowidRusher "+(clientflowposRusher)+" to clientflowidRusher: "+player3.GetName());
+								ClientPrint(null, 3, "[AR] distance > range last");
+								ClientPrint(null, 3, "[AR] TP slacker next to compared survivor: "+player2.GetName());
 							}
+							if (nowAntiRushCanHint(nowAntiRushHintLast, player.GetIndex(), nowAntiRushTime))
+								player.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");
 						}
-						// Hint
-						player.ShowHint("[AR] Todo esta bien, estas ahora con el equipo.");		
-
-						//TeleportEntity(client, vPos, NULL_VECTOR, NULL_VECTOR);
-						//aList.Set(i,aList.Get(posTel, 0),0);//tempflowii,0);
+						else if (nowAntiRushHealth2 > 0)
+						{
+							if (nowAntiRushCanHint(nowAntiRushHintLast, player.GetIndex(), nowAntiRushTime))
+								player.ShowHint("[AR] Estas quedandote muy atrás, ve con un amigo.",0.8);
+							nowAntiRushDamageClient(player, nowAntiRushHealth2);
+						}
 						break;
 					}
 				}
@@ -827,22 +850,12 @@
 			{
 				ClientPrint(null, 3, "[AR] calculateSpeedAR");
 			}
-			//if ((nowflSpeedBehind||nowflSpeedAhead))
-			//{
-				for( local i = 0; i < countflow-1; i++ )//len es tamaño completo no es -1
-				{				 
-					calculateSpeedAR(i);			
-				}
-			//}
-			
+			for( local i = 0; i < countflow-1; i++ )
+			{				 
+				calculateSpeedAR(i);			
+			}
 		}
-		
-		
-		
-		
 	}
-
-
 }
 
 

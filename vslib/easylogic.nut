@@ -613,6 +613,19 @@ getconsttable()["SCRIPT_SHUTDOWN_EXIT_GAME"] <- 4;
 // Create user data cache system
 ::VSLib.EasyLogic.UserCache <- {};
 
+// Local VSLib change: drop stored player IP addresses from a cache table.
+::VSLib.EasyLogic.StripCacheIPs <- function (cache)
+{
+	if (cache == null)
+		return;
+	
+	foreach (key, val in cache)
+	{
+		if (typeof val == "table" && "_ip" in val)
+			delete val["_ip"];
+	}
+}
+
 if ( !("MutationState" in g_ModeScript) )
 {
 	g_ModeScript.MutationState <- {};
@@ -633,20 +646,24 @@ if ( !("MutationState" in g_ModeScript) )
 	if (::VSLib.EasyLogic.UserCache == null)
 		::VSLib.EasyLogic.UserCache <- {};
 	
+	// Do not keep player IP addresses from a previous session cache.
+	::VSLib.EasyLogic.StripCacheIPs(::VSLib.EasyLogic.UserCache);
+	
 	// Restore session table
 	RestoreTable( "_vslib_global_cache_session", ::VSLib.GlobalCacheSession );
+	::VSLib.EasyLogic.StripCacheIPs(::VSLib.GlobalCacheSession);
 	
-	::VSLib.GlobalCache <- ::VSLib.FileIO.LoadTable( "_vslib_global_cache" );
-	if (::VSLib.GlobalCache == null)
+	// Persistent disk cache disabled: do not load _vslib_global_cache.tbl.
+	// Name, SteamID and XUID still transfer between maps through the session table.
+	::VSLib.GlobalCache <- {};
+	if (::VSLib.GlobalCacheSession != null)
 	{
-		::VSLib.GlobalCache <- {};
-		
-		// Attempt read from session
 		::VSLib.GlobalCache <- ::VSLib.Utils.DeserializeIdxTable(::VSLib.GlobalCacheSession);
 		
 		if (::VSLib.GlobalCache == null)
 			::VSLib.GlobalCache <- {};
 	}
+	::VSLib.EasyLogic.StripCacheIPs(::VSLib.GlobalCache);
 	
 	RestoreTable( "_vslib_save_data", ::VSLib.EasyLogic.MiscData );
 	RestoreTable( "_vslib_session_vars", ::VSLib.EasyLogic.SessionVars );
@@ -796,6 +813,9 @@ g_MapScript.ScriptMode_OnShutdown <- function (reason, nextmap)
 			}
 		}
 		SaveTable( "_vslib_save_data", ::VSLib.EasyLogic.MiscData );
+		// Session transfer stays in memory/SaveTable, but IP addresses are stripped first.
+		::VSLib.EasyLogic.StripCacheIPs(::VSLib.GlobalCache);
+		::VSLib.EasyLogic.StripCacheIPs(::VSLib.EasyLogic.UserCache);
 		SaveTable( "_vslib_global_cache_session", ::VSLib.GlobalCache );
 		SaveTable( "_vslib_user_cache", ::VSLib.EasyLogic.UserCache );
 	}
@@ -1612,12 +1632,11 @@ g_MapScript.ScriptMode_AddCriteria <- function ( )
 		
 		::VSLib.GlobalCache[_id] <- {};
 		::VSLib.GlobalCache[_id]["_name"] <- name;
-		::VSLib.GlobalCache[_id]["_ip"] <- ipAddress;
+		// IP is not stored. GetIPAddress() returns "" when _ip is absent.
 		::VSLib.GlobalCache[_id]["_steam"] <- steamID;
 		::VSLib.GlobalCache[_id]["_xuid"] <- xuid;
 		
-		// Save our changes to the global cache
-		::VSLib.FileIO.SaveTable( "_vslib_global_cache", ::VSLib.GlobalCache );
+		// Persistent disk cache disabled: do not write _vslib_global_cache.tbl.
 		
 		if ( ents.entity.IsHuman() )
 		{
@@ -1628,7 +1647,7 @@ g_MapScript.ScriptMode_AddCriteria <- function ( )
 			
 			::VSLib.EasyLogic.UserCache[_userid] <- {};
 			::VSLib.EasyLogic.UserCache[_userid]["_name"] <- name;
-			::VSLib.EasyLogic.UserCache[_userid]["_ip"] <- ipAddress;
+			// IP is not stored in UserCache either.
 			::VSLib.EasyLogic.UserCache[_userid]["_steam"] <- steamID;
 			::VSLib.EasyLogic.UserCache[_userid]["_xuid"] <- xuid;
 		}
