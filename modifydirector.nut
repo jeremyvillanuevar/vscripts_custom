@@ -411,7 +411,7 @@ else
 
 
 
-	local sv_steamgroup = "39464742,2508707,36547718,964095,938619,554109,2450706,883,1240452,1850,5195189,3402923,1582249,10639590,3483,6112039,707962,1651917,1210106,1789698,4311062,37215448,707962,4189851,1909444";		
+	// sv_steamgroup "39464742" // ejemplo: configura tu propio grupo en tu server.cfg
 	
 	local scuffle_duration = "6.0";
 	//Tanks
@@ -506,7 +506,7 @@ else
 	else
 	if (nowPlayersinGame>5)
 	{
-		sv_steamgroup="39464742,848708,2450706,36972120,4438486,37582986,2240651,2207220,29834576,16793326,2930925,34515242,33766243,1689987,4789854,31758229,4555105";
+		// sv_steamgroup ya no se modifica desde este script; configúralo en server.cfg
 		
 
 		scuffle_duration= "8.0";
@@ -597,7 +597,7 @@ else
 		
 	}
 	
-	Convars.SetValue("sv_steamgroup" ,	sv_steamgroup);
+	// Este script no cambia sv_steamgroup. Cada operador configura su grupo en server.cfg.
 																																						 //aca no llega
 	//Reaparicion
 	//l4d_survivorrespawn_respawntimeout "30"
